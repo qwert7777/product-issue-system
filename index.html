@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>📋 产品问题登记系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        .tag-包装问题 { background: #fa8c16; }
+        .tag-效果问题 { background: #722ed1; }
+        .tag-容器问题 { background: #1677ff; }
+        .tag-成分过敏 { background: #ff4d4f; }
+        .tag-气味问题 { background: #52c41a; }
+        .tag-其他问题 { background: #8c8c8c; }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.show { display: flex; }
+        
+        .tab-active {
+            border-bottom: 2px solid #2563eb;
+            color: #2563eb;
+        }
+
+        /* Loading */
+        .loading {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 20px 40px;
+            border-radius: 10px;
+            z-index: 2000;
+        }
+        .loading.show { display: block; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <!-- Loading -->
+    <div id="loading" class="loading">处理中...</div>
+
+    <!-- 登录页面 -->
+    <div id="loginPage" class="min-h-screen flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl p-8 shadow-lg w-full max-w-md">
+            <div class="text-center mb-8">
+                <div class="text-4xl mb-2">📋</div>
+                <h1 class="text-2xl font-bold text-gray-800">产品问题登记系统</h1>
+                <p class="text-gray-500 text-sm mt-1">客服团队 · 问题收集与反馈</p>
+            </div>
+            
+            <form id="loginForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">用户名</label>
+                    <input type="text" id="username" placeholder="请输入用户名" class="w-full border border-gray-200 rounded-xl p-3 focus:border-blue-500 focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">密码</label>
+                    <input type="password" id="password" placeholder="请输入密码" class="w-full border border-gray-200 rounded-xl p-3 focus:border-blue-500 focus:outline-none">
+                </div>
+                <button type="submit" class="w-full bg-blue-600 text-white py-3 rounded-xl font-medium hover:bg-blue-700">
+                    登录
+                </button>
+            </form>
+            
+            <div class="mt-6 text-center text-xs text-gray-400">
+                <p>管理员：admin / admin123</p>
+                <p>普通用户：任意用户名密码登录</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主页面 -->
+    <div id="mainPage" class="hidden">
+        <!-- 顶部导航 -->
+        <header class="bg-white shadow-sm sticky top-0 z-50">
+            <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <span class="text-xl">📋</span>
+                    <h1 class="font-bold text-gray-800">产品问题登记系统</h1>
+                </div>
+                <div class="flex items-center gap-4">
+                    <span id="userInfo" class="text-sm text-gray-600"></span>
+                    <button onclick="logout()" class="text-sm text-red-500 hover:text-red-600">退出</button>
+                </div>
+            </div>
+            
+            <!-- Tab切换 -->
+            <div class="max-w-6xl mx-auto px-4 flex border-t">
+                <button onclick="switchTab('list')" id="tab-list" class="px-4 py-3 text-sm font-medium tab-active">问题列表</button>
+                <button onclick="switchTab('add')" id="tab-add" class="px-4 py-3 text-sm font-medium text-gray-500">登记问题</button>
+                <button onclick="switchTab('stats')" id="tab-stats" class="px-4 py-3 text-sm font-medium text-gray-500">数据统计</button>
+                <button onclick="switchTab('reports')" id="tab-reports" class="px-4 py-3 text-sm font-medium text-gray-500">每周汇总</button>
+            </div>
+        </header>
+
+        <div class="max-w-6xl mx-auto px-4 py-6">
+            <!-- 问题列表 -->
+            <div id="page-list">
+                <!-- 筛选栏 -->
+                <div class="bg-white rounded-xl p-4 mb-6 shadow-sm">
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+                        <select id="filterShop" onchange="loadIssues()" class="border rounded-lg p-2 text-sm">
+                            <option value="">全部店铺</option>
+                        </select>
+                        <select id="filterCategory" onchange="loadIssues()" class="border rounded-lg p-2 text-sm">
+                            <option value="">全部分类</option>
+                            <option>包装问题</option>
+                            <option>效果问题</option>
+                            <option>容器问题</option>
+                            <option>成分过敏</option>
+                            <option>气味问题</option>
+                            <option>其他问题</option>
+                        </select>
+                        <input type="date" id="filterStart" onchange="loadIssues()" class="border rounded-lg p-2 text-sm">
+                        <input type="date" id="filterEnd" onchange="loadIssues()" class="border rounded-lg p-2 text-sm">
+                    </div>
+                    <div class="flex justify-end mt-3 gap-2" id="adminActions" style="display:none">
+                        <button onclick="exportExcel()" class="bg-green-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-green-700">
+                            📥 导出Excel
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 统计卡片 -->
+                <div class="grid grid-cols-3 gap-4 mb-6">
+                    <div class="bg-white rounded-xl p-4 shadow-sm text-center">
+                        <div class="text-2xl font-bold text-blue-600" id="totalCount">0</div>
+                        <div class="text-gray-500 text-xs mt-1">总问题数</div>
+                    </div>
+                    <div class="bg-white rounded-xl p-4 shadow-sm text-center">
+                        <div class="text-2xl font-bold text-red-500" id="hotCount">0</div>
+                        <div class="text-gray-500 text-xs mt-1">热门问题(≥3赞)</div>
+                    </div>
+                    <div class="bg-white rounded-xl p-4 shadow-sm text-center">
+                        <div class="text-2xl font-bold text-green-500" id="todayCount">0</div>
+                        <div class="text-gray-500 text-xs mt-1">今日新增</div>
+                    </div>
+                </div>
+
+                <!-- 问题列表 -->
+                <div id="issueList" class="space-y-4">
+                    <div class="text-center py-12 text-gray-400">加载中...</div>
+                </div>
+            </div>
+
+            <!-- 登记问题 -->
+            <div id="page-add" class="hidden">
+                <div class="bg-white rounded-xl p-6 shadow-sm max-w-2xl mx-auto">
+                    <h2 class="font-bold text-lg mb-6">登记新问题</h2>
+                    <form id="issueForm" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1.5">店铺 <span class="text-red-500">*</span></label>
+                            <select id="shop" class="w-full border rounded-xl p-3 text-sm">
+                                <option value="">请选择店铺</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1.5">产品名称 <span class="text-red-500">*</span></label>
+                            <input type="text" id="product" placeholder="如：XX牌痔疮膏" class="w-full border rounded-xl p-3 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1.5">订单号</label>
+                            <input type="text" id="orderNo" placeholder="选填" class="w-full border rounded-xl p-3 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1.5">问题分类 <span class="text-red-500">*</span></label>
+                            <select id="category" class="w-full border rounded-xl p-3 text-sm">
+                                <option value="">请选择分类</option>
+                                <option>包装问题</option>
+                                <option>效果问题</option>
+                                <option>容器问题</option>
+                                <option>成分过敏</option>
+                                <option>气味问题</option>
+                                <option>其他问题</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1.5">问题详细描述 <span class="text-red-500">*</span></label>
+                            <textarea id="description" rows="4" placeholder="详细描述客户反馈的问题..." class="w-full border rounded-xl p-3 text-sm resize-none"></textarea>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1.5">问题图片</label>
+                            <div class="flex flex-wrap gap-3" id="imagePreview">
+                                <div class="relative w-20 h-20">
+                                    <input type="file" accept="image/*" multiple onchange="handleImageUpload(event)" class="absolute w-full h-full opacity-0 cursor-pointer">
+                                    <div class="w-full h-full bg-gray-50 border-2 border-dashed border-gray-300 rounded-xl flex flex-col items-center justify-center">
+                                        <span class="text-2xl text-gray-400">+</span>
+                                        <span class="text-xs text-gray-400 mt-1">上传</span>
+                                    </div>
+                                </div>
+                            </div>
+                            <p class="text-xs text-gray-400 mt-2">最多3张</p>
+                        </div>
+                        <button type="submit" class="w-full bg-blue-600 text-white py-3.5 rounded-xl font-medium hover:bg-blue-700">
+                            ✅ 提交登记
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- 数据统计 -->
+            <div id="page-stats" class="hidden">
+                <div id="statsContent" class="space-y-6">
+                    <div class="text-center py-12 text-gray-400">加载中...</div>
+                </div>
+            </div>
+
+            <!-- 每周汇总 -->
+            <div id="page-reports" class="hidden">
+                <div id="reportsContent" class="space-y-4">
+                    <div class="text-center py-12 text-gray-400">加载中...</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 编辑弹窗 -->
+    <div id="editModal" class="modal">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4">
+            <h3 class="font-bold text-lg mb-4">编辑问题</h3>
+            <form id="editForm" class="space-y-4">
+                <input type="hidden" id="editId">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">店铺</label>
+                    <select id="editShop" class="w-full border rounded-lg p-2 text-sm"></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">产品</label>
+                    <input type="text" id="editProduct" class="w-full border rounded-lg p-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">订单号</label>
+                    <input type="text" id="editOrderNo" class="w-full border rounded-lg p-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">分类</label>
+                    <select id="editCategory" class="w-full border rounded-lg p-2 text-sm">
+                        <option>包装问题</option>
+                        <option>效果问题</option>
+                        <option>容器问题</option>
+                        <option>成分过敏</option>
+                        <option>气味问题</option>
+                        <option>其他问题</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">描述</label>
+                    <textarea id="editDescription" rows="3" class="w-full border rounded-lg p-2 text-sm resize-none"></textarea>
+                </div>
+                <div class="flex gap-3">
+                    <button type="button" onclick="closeEditModal()" class="flex-1 border border-gray-300 py-2.5 rounded-lg text-sm">取消</button>
+                    <button type="submit" class="flex-1 bg-blue-600 text-white py-2.5 rounded-lg text-sm">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-black bg-opacity-75 text-white px-6 py-3 rounded-xl text-sm z-50 hidden">
+        操作成功
+    </div>
+
+    <script>
+        // 30家店铺
+        const shopList = [
+            "DRSOKK", "霍悉医生", "淞町制药", "根芽淞町", "小菱制药", "DOC",
+            "根芽川廿", "川廿制药", "蓬仁药业", "爱德夫个护", "ELSIEDOCTOR", "苗居堂",
+            "DR.CRGR保健", "DR.TARIQ", "潹美医生", "DR.EVANDER", "森田美妆", "DRRETGH",
+            "YYTISS美妆", "法啦啉咔", "民间郎中", "洁尔阴", "小菱个护", "夫密码",
+            "DR个护", "PETAGRAM", "SIWCCE", "御菲清", "爱德夫2", "其他店铺"
+        ];
+
+        let currentUser = null;
+        let uploadedImages = [];
+        let allIssues = [];
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            initShopSelects();
+            
+            // 检查登录状态
+            const savedUser = localStorage.getItem('user');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                showMainPage();
+            }
+
+            // 登录表单
+            document.getElementById('loginForm').addEventListener('submit', handleLogin);
+            
+            // 问题提交表单
+            document.getElementById('issueForm').addEventListener('submit', handleSubmit);
+            
+            // 编辑表单
+            document.getElementById('editForm').addEventListener('submit', handleEdit);
+        });
+
+        // 初始化店铺下拉框
+        function initShopSelects() {
+            const selects = ['shop', 'filterShop', 'editShop'];
+            selects.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) {
+                    shopList.forEach(shop => {
+                        const option = document.createElement('option');
+                        option.value = shop;
+                        option.textContent = shop;
+                        el.appendChild(option);
+                    });
+                }
+            });
+        }
+
+        // 登录
+        async function handleLogin(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            showLoading(true);
+            const res = await fetch('/api/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ username, password })
+            });
+            const data = await res.json();
+            showLoading(false);
+
+            if (data.success) {
+                currentUser = data.user;
+                localStorage.setItem('user', JSON.stringify(currentUser));
+                showToast('登录成功！');
+                showMainPage();
+            } else {
+                showToast('用户名或密码错误');
+            }
+        }
+
+        // 显示主页面
+        function showMainPage() {
+            document.getElementById('loginPage').classList.add('hidden');
+            document.getElementById('mainPage').classList.remove('hidden');
+            document.getElementById('userInfo').textContent = `${currentUser.username} (${currentUser.role === 'admin' ? '管理员' : '普通用户'})`;
+            
+            // 管理员显示操作按钮
+            if (currentUser.role === 'admin') {
+                document.getElementById('adminActions').style.display = 'flex';
+            }
+
+            loadIssues();
+            loadStats();
+            loadReports();
+        }
+
+        // 切换Tab
+        function switchTab(tab) {
+            ['list', 'add', 'stats', 'reports'].forEach(t => {
+                document.getElementById(`page-${t}`).classList.add('hidden');
+                document.getElementById(`tab-${t}`).classList.remove('tab-active');
+                document.getElementById(`tab-${t}`).classList.add('text-gray-500');
+            });
+            document.getElementById(`page-${tab}`).classList.remove('hidden');
+            document.getElementById(`tab-${tab}`).classList.add('tab-active');
+            document.getElementById(`tab-${tab}`).classList.remove('text-gray-500');
+
+            if (tab === 'stats') loadStats();
+            if (tab === 'reports') loadReports();
+        }
+
+        // 加载问题列表
+        async function loadIssues() {
+            const shop = document.getElementById('filterShop').value;
+            const category = document.getElementById('filterCategory').value;
+            const startDate = document.getElementById('filterStart').value;
+            const endDate = document.getElementById('filterEnd').value;
+
+            let url = '/api/issues?';
+            if (shop) url += `shop=${encodeURIComponent(shop)}&`;
+            if (category) url += `category=${encodeURIComponent(category)}&`;
+            if (startDate) url += `startDate=${startDate}&`;
+            if (endDate) url += `endDate=${endDate}`;
+
+            const res = await fetch(url);
+            const data = await res.json();
+            
+            if (data.success) {
+                allIssues = data.data;
+                renderIssues(data.data);
+                updateStats();
+            }
+        }
+
+        // 渲染列表
+        function renderIssues(issues) {
+            const container = document.getElementById('issueList');
+            
+            if (issues.length === 0) {
+                container.innerHTML = '<div class="text-center py-12 text-gray-400">暂无数据</div>';
+                return;
+            }
+
+            container.innerHTML = issues.map(issue => {
+                const isHot = issue.likes >= 3;
+                return `
+                    <div class="bg-white rounded-xl p-5 shadow-sm ${isHot ? 'border border-red-200' : ''}">
+                        <div class="flex justify-between items-start mb-3">
+                            <div class="flex gap-2 flex-wrap">
+                                <span class="text-xs px-2 py-1 rounded-lg text-white tag-${issue.category}">${issue.category}</span>
+                                ${isHot ? '<span class="text-xs px-2 py-1 rounded-lg bg-red-500 text-white">🔥 热门</span>' : ''}
+                            </div>
+                            <span class="text-xs text-gray-400">${issue.date} ${issue.time}</span>
+                        </div>
+                        <h3 class="font-medium text-gray-800 mb-1">${issue.product}</h3>
+                        <p class="text-sm text-gray-600 mb-3 leading-relaxed">${issue.description}</p>
+                        
+                        ${issue.images && issue.images.length > 0 ? `
+                            <div class="flex gap-2 mb-3">
+                                ${issue.images.map(img => `
+                                    <img src="${img}" class="w-16 h-16 rounded-lg object-cover">
+                                `).join('')}
+                            </div>
+                        ` : ''}
+                        
+                        <div class="flex justify-between items-center pt-3 border-t border-gray-100">
+                            <div class="text-xs text-gray-400">
+                                ${issue.shop} · ${issue.author}
+                            </div>
+                            <div class="flex items-center gap-3">
+                                <button onclick="likeIssue(${issue.id})" class="flex items-center gap-1 text-sm ${isHot ? 'text-red-500' : 'text-gray-500'} hover:text-blue-600">
+                                    👍 <span>${issue.likes}</span>
+                                </button>
+                                ${currentUser.role === 'admin' ? `
+                                    <button onclick="openEditModal(${issue.id})" class="text-sm text-blue-500 hover:text-blue-600">编辑</button>
+                                    <button onclick="deleteIssue(${issue.id})" class="text-sm text-red-500 hover:text-red-600">删除</button>
+                                ` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 点赞
+        async function likeIssue(id) {
+            await fetch(`/api/issues/${id}/like`, { method: 'POST' });
+            loadIssues();
+            showToast('赞同成功！');
+        }
+
+        // 图片上传
+        function handleImageUpload(event) {
+            const files = event.target.files;
+            const remaining = 3 - uploadedImages.length;
+            
+            if (files.length > remaining) {
+                showToast('最多3张图片');
+                return;
+            }
+
+            for (let i = 0; i < Math.min(files.length, remaining); i++) {
+                const file = files[i];
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    uploadedImages.push(e.target.result);
+                    renderImagePreview();
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // 渲染图片预览
+        function renderImagePreview() {
+            const container = document.getElementById('imagePreview');
+            let html = uploadedImages.map((img, idx) => `
+                <div class="relative w-20 h-20">
+                    <img src="${img}" class="w-full h-full rounded-xl object-cover">
+                    <button onclick="removeImage(${idx})" class="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full text-xs flex items-center justify-center">×</button>
+                </div>
+            `).join('');
+
+            if (uploadedImages.length < 3) {
+                html += `
+                    <div class="relative w-20 h-20">
+                        <input type="file" accept="image/*" multiple onchange="handleImageUpload(event)" class="absolute w-full h-full opacity-0 cursor-pointer">
+                        <div class="w-full h-full bg-gray-50 border-2 border-dashed border-gray-300 rounded-xl flex flex-col items-center justify-center">
+                            <span class="text-2xl text-gray-400">+</span>
+                            <span class="text-xs text-gray-400 mt-1">上传</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        // 删除图片
+        function removeImage(index) {
+            uploadedImages.splice(index, 1);
+            renderImagePreview();
+        }
+
+        // 提交问题
+        async function handleSubmit(e) {
+            e.preventDefault();
+            
+            const shop = document.getElementById('shop').value;
+            const product = document.getElementById('product').value;
+            const orderNo = document.getElementById('orderNo').value;
+            const category = document.getElementById('category').value;
+            const description = document.getElementById('description').value;
+
+            if (!shop || !product || !category || !description) {
+                showToast('请填写必填项');
+                return;
+            }
+
+            showLoading(true);
+            await fetch('/api/issues', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    shop, product, orderNo, category, description,
+                    author: currentUser.username,
+                    images: uploadedImages
+                })
+            });
+            showLoading(false);
+
+            // 重置表单
+            e.target.reset();
+            uploadedImages = [];
+            renderImagePreview();
+
+            showToast('✅ 登记成功！');
+            switchTab('list');
+            loadIssues();
+        }
+
+        // 打开编辑弹窗
+        function openEditModal(id) {
+            const issue = allIssues.find(i => i.id === id);
+            if (!issue) return;
+
+            document.getElementById('editId').value = id;
+            document.getElementById('editShop').value = issue.shop;
+            document.getElementById('editProduct').value = issue.product;
+            document.getElementById('editOrderNo').value = issue.orderNo;
+            document.getElementById('editCategory').value = issue.category;
+            document.getElementById('editDescription').value = issue.description;
+
+            document.getElementById('editModal').classList.add('show');
+        }
+
+        // 关闭编辑弹窗
+        function closeEditModal() {
+            document.getElementById('editModal').classList.remove('show');
+        }
+
+        // 保存编辑
+        async function handleEdit(e) {
+            e.preventDefault();
+            
+            const id = document.getElementById('editId').value;
+            
+            showLoading(true);
+            await fetch(`/api/issues/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    shop: document.getElementById('editShop').value,
+                    product: document.getElementById('editProduct').value,
+                    orderNo: document.getElementById('editOrderNo').value,
+                    category: document.getElementById('editCategory').value,
+                    description: document.getElementById('editDescription').value
+                })
+            });
+            showLoading(false);
+
+            closeEditModal();
+            loadIssues();
+            showToast('修改成功！');
+        }
+
+        // 删除问题
+        async function deleteIssue(id) {
+            if (!confirm('确定要删除吗？')) return;
+            
+            showLoading(true);
+            await fetch(`/api/issues/${id}`, { method: 'DELETE' });
+            showLoading(false);
+            
+            loadIssues();
+            showToast('删除成功！');
+        }
+
+        // 导出Excel
+        function exportExcel() {
+            window.open('/api/export');
+            showToast('导出成功！');
+        }
+
+        // 更新统计
+        function updateStats() {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('totalCount').textContent = allIssues.length;
+            document.getElementById('hotCount').textContent = allIssues.filter(i => i.likes >= 3).length;
+            document.getElementById('todayCount').textContent = allIssues.filter(i => i.date === today).length;
+        }
+
+        // 加载统计数据
+        async function loadStats() {
+            const res = await fetch('/api/stats');
+            const data = await res.json();
+            
+            if (data.success) {
+                const { categoryStats, shopStats, hotIssues } = data.data;
+                
+                document.getElementById('statsContent').innerHTML = `
+                    <!-- 分类统计 -->
+                    <div class="bg-white rounded-xl p-5 shadow-sm">
+                        <h3 class="font-bold mb-4">📊 按问题分类统计</h3>
+                        <div class="space-y-3">
+                            ${categoryStats.map(item => `
+                                <div class="flex items-center gap-3">
+                                    <span class="w-20 text-sm text-gray-600">${item.category}</span>
+                                    <div class="flex-1 bg-gray-100 rounded-full h-4 overflow-hidden">
+                                        <div class="bg-blue-500 h-full rounded-full" style="width: ${(item.count / categoryStats[0].count * 100)}%"></div>
+                                    </div>
+                                    <span class="text-sm font-medium w-10 text-right">${item.count}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <!-- 店铺统计 -->
+                    <div class="bg-white rounded-xl p-5 shadow-sm">
+                        <h3 class="font-bold mb-4">🏪 按店铺统计 (Top10)</h3>
+                        <div class="space-y-3">
+                            ${shopStats.map(item => `
+                                <div class="flex items-center gap-3">
+                                    <span class="w-32 text-sm text-gray-600 truncate">${item.shop}</span>
+                                    <div class="flex-1 bg-gray-100 rounded-full h-4 overflow-hidden">
+                                        <div class="bg-green-500 h-full rounded-full" style="width: ${(item.count / shopStats[0].count * 100)}%"></div>
+                                    </div>
+                                    <span class="text-sm font-medium w-10 text-right">${item.count}</span>
+                                </div>
+                            `).join('')}
+                        </div>
+                    </div>
+
+                    <!-- 热门问题 -->
+                    <div class="bg-white rounded-xl p-5 shadow-sm">
+                        <h3 class="font-bold mb-4">🔥 热门问题 (Top5)</h3>
+                        ${hotIssues.length === 0 ? '<p class="text-gray-400 text-sm">暂无热门问题</p>' : `
+                            <div class="space-y-3">
+                                ${hotIssues.map((item, idx) => `
+                                    <div class="bg-red-50 rounded-lg p-3">
+                                        <div class="flex justify-between items-center mb-1">
+                                            <span class="font-medium text-sm">${idx + 1}. ${item.product}</span>
+                                            <span class="text-xs text-red-500">${item.likes} 人赞同</span>
+                                        </div>
+                                        <p class="text-sm text-gray-600">${item.description}</p>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        `}
+                    </div>
+                `;
+            }
+        }
+
+        // 加载周报
+        async function loadReports() {
+            const res = await fetch('/api/reports');
+            const data = await res.json();
+            
+            if (data.success && data.data.length > 0) {
+                document.getElementById('reportsContent').innerHTML = data.data.map(report => `
+                    <div class="bg-white rounded-xl p-5 shadow-sm">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="font-bold">📅 ${report.week_start} ~ ${report.week_end}</h3>
+                            <div class="flex gap-4 text-sm">
+                                <span class="text-gray-500">总计: <strong class="text-blue-600">${report.total_count}</strong></span>
+                                <span class="text-gray-500">热门: <strong class="text-red-500">${report.hot_count}</strong></span>
+                            </div>
+                        </div>
+                        
+                        <div class="grid md:grid-cols-2 gap-4">
+                            <!-- 分类统计 -->
+                            <div class="bg-gray-50 rounded-lg p-3">
+                                <h4 class="text-sm font-medium mb-2">按分类</h4>
+                                <div class="space-y-1">
+                                    ${Object.entries(report.stats.categoryStats).map(([k, v]) => `
+                                        <div class="flex justify-between text-sm">
+                                            <span class="text-gray-600">${k}</span>
+                                            <span class="font-medium">${v}</span>
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            </div>
+                            
+                            <!-- 热门问题 -->
+                            <div class="bg-gray-50 rounded-lg p-3">
+                                <h4 class="text-sm font-medium mb-2">本周热门</h4>
+                                ${report.stats.hotIssues.length === 0 ? '<p class="text-sm text-gray-400">暂无</p>' : `
+                                    <div class="space-y-1">
+                                        ${report.stats.hotIssues.map(h => `
+                                            <div class="text-sm">
+                                                <span class="text-red-500">${h.likes}赞</span> · ${h.product}
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                `}
+                            </div>
+                        </div>
+                    </div>
+                `).join('');
+            } else {
+                document.getElementById('reportsContent').innerHTML = '<div class="text-center py-12 text-gray-400">暂无周报（每周一自动生成）</div>';
+            }
+        }
+
+        // 退出登录
+        function logout() {
+            localStorage.removeItem('user');
+            currentUser = null;
+            location.reload();
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 2000);
+        }
+
+        function showLoading(show) {
+            document.getElementById('loading').classList.toggle('show', show);
+        }
+    </script>
+</body>
+</html>

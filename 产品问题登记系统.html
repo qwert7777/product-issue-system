@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>📋 产品问题登记系统</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* 移动端优化 */
+        body { -webkit-tap-highlight-color: transparent; }
+        .tag-包装问题 { background: #fa8c16; }
+        .tag-效果问题 { background: #722ed1; }
+        .tag-容器问题 { background: #1677ff; }
+        .tag-成分过敏 { background: #ff4d4f; }
+        .tag-气味问题 { background: #52c41a; }
+        .tag-其他问题 { background: #8c8c8c; }
+        
+        /* 图片上传预览 */
+        .img-upload {
+            position: relative;
+            overflow: hidden;
+        }
+        .img-upload input {
+            position: absolute;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            top: 0;
+            left: 0;
+            cursor: pointer;
+        }
+        
+        /* 图片预览弹窗 */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.9);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        .modal.show { display: flex; }
+        .modal img { max-width: 90%; max-height: 90%; }
+        
+        /* 加载动画 */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-in { animation: fadeIn 0.3s ease; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen pb-8">
+    <div class="max-w-2xl mx-auto px-4">
+        <!-- 头部 -->
+        <header class="bg-gradient-to-r from-blue-600 to-blue-700 text-white rounded-2xl p-6 mt-4 mb-6 shadow-lg">
+            <h1 class="text-2xl font-bold">📋 产品问题登记系统</h1>
+            <p class="opacity-80 mt-1 text-sm">客服团队 · 问题收集与反馈</p>
+        </header>
+
+        <!-- 统计卡片 -->
+        <div class="grid grid-cols-3 gap-3 mb-6">
+            <div class="bg-white rounded-xl p-4 shadow text-center">
+                <div class="text-2xl font-bold text-blue-600" id="totalCount">0</div>
+                <div class="text-gray-500 text-xs mt-1">总问题数</div>
+            </div>
+            <div class="bg-white rounded-xl p-4 shadow text-center">
+                <div class="text-2xl font-bold text-red-500" id="hotCount">0</div>
+                <div class="text-gray-500 text-xs mt-1">热门问题</div>
+            </div>
+            <div class="bg-white rounded-xl p-4 shadow text-center">
+                <div class="text-2xl font-bold text-green-500" id="todayCount">0</div>
+                <div class="text-gray-500 text-xs mt-1">今日新增</div>
+            </div>
+        </div>
+
+        <!-- 提交表单 -->
+        <div class="bg-white rounded-2xl p-5 mb-6 shadow">
+            <div class="flex items-center gap-2 mb-5 pb-3 border-b">
+                <span class="bg-blue-100 text-blue-600 w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold">+</span>
+                <h2 class="font-bold">登记新问题</h2>
+            </div>
+            
+            <form id="issueForm" class="space-y-4">
+                <!-- 店铺选择 -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">店铺 <span class="text-red-500">*</span></label>
+                    <select id="shop" class="w-full border border-gray-200 rounded-xl p-3 text-sm bg-gray-50 focus:bg-white focus:border-blue-500 focus:outline-none">
+                        <option value="">请选择店铺</option>
+                        <option>DRSOKK</option>
+                        <option>霍悉医生</option>
+                        <option>淞町制药</option>
+                        <option>根芽淞町</option>
+                        <option>小菱制药</option>
+                        <option>DOC</option>
+                        <option>根芽川廿</option>
+                        <option>川廿制药</option>
+                        <option>蓬仁药业</option>
+                        <option>爱德夫个护</option>
+                        <option>ELSIEDOCTOR</option>
+                        <option>苗居堂</option>
+                        <option>DR.CRGR保健</option>
+                        <option>DR.TARIQ</option>
+                        <option>潹美医生</option>
+                        <option>DR.EVANDER</option>
+                        <option>森田美妆</option>
+                        <option>DRRETGH</option>
+                        <option>YYTISS美妆</option>
+                        <option>法啦啉咔</option>
+                        <option>民间郎中</option>
+                        <option>洁尔阴</option>
+                        <option>小菱个护</option>
+                        <option>夫密码</option>
+                        <option>DR个护</option>
+                        <option>PETAGRAM</option>
+                        <option>SIWCCE</option>
+                        <option>御菲清</option>
+                        <option>爱德夫2</option>
+                        <option>其他店铺</option>
+                    </select>
+                </div>
+
+                <!-- 产品名称 -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">产品名称 <span class="text-red-500">*</span></label>
+                    <input type="text" id="product" placeholder="如：XX牌痔疮膏" class="w-full border border-gray-200 rounded-xl p-3 text-sm bg-gray-50 focus:bg-white focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <!-- 订单号 -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">订单号</label>
+                    <input type="text" id="orderNo" placeholder="选填，方便追溯" class="w-full border border-gray-200 rounded-xl p-3 text-sm bg-gray-50 focus:bg-white focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <!-- 问题分类 -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">问题分类 <span class="text-red-500">*</span></label>
+                    <select id="category" class="w-full border border-gray-200 rounded-xl p-3 text-sm bg-gray-50 focus:bg-white focus:border-blue-500 focus:outline-none">
+                        <option value="">请选择分类</option>
+                        <option>包装问题</option>
+                        <option>效果问题</option>
+                        <option>容器问题</option>
+                        <option>成分过敏</option>
+                        <option>气味问题</option>
+                        <option>其他问题</option>
+                    </select>
+                </div>
+
+                <!-- 问题描述 -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">问题详细描述 <span class="text-red-500">*</span></label>
+                    <textarea id="description" rows="3" placeholder="详细描述客户反馈的问题..." class="w-full border border-gray-200 rounded-xl p-3 text-sm bg-gray-50 focus:bg-white focus:border-blue-500 focus:outline-none resize-none"></textarea>
+                </div>
+
+                <!-- 图片上传 -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">问题图片</label>
+                    <div class="flex flex-wrap gap-3" id="imagePreview">
+                        <div class="img-upload w-20 h-20 bg-gray-50 border-2 border-dashed border-gray-300 rounded-xl flex flex-col items-center justify-center">
+                            <input type="file" accept="image/*" multiple onchange="handleImageUpload(event)">
+                            <span class="text-2xl text-gray-400">+</span>
+                            <span class="text-xs text-gray-400 mt-1">上传</span>
+                        </div>
+                    </div>
+                    <p class="text-xs text-gray-400 mt-2">最多3张，支持拍照/相册选择</p>
+                </div>
+
+                <!-- 登记人 -->
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1.5">登记人 <span class="text-red-500">*</span></label>
+                    <input type="text" id="author" placeholder="你的姓名" class="w-full border border-gray-200 rounded-xl p-3 text-sm bg-gray-50 focus:bg-white focus:border-blue-500 focus:outline-none">
+                </div>
+
+                <!-- 提交按钮 -->
+                <button type="submit" id="submitBtn" class="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white py-3.5 rounded-xl font-medium shadow-lg active:scale-98 transition-transform">
+                    ✅ 提交登记
+                </button>
+            </form>
+        </div>
+
+        <!-- 问题列表 -->
+        <div class="bg-white rounded-2xl p-5 shadow mb-4">
+            <div class="flex items-center gap-2 mb-5 pb-3 border-b">
+                <span class="bg-blue-100 text-blue-600 w-8 h-8 rounded-lg flex items-center justify-center text-sm">📋</span>
+                <h2 class="font-bold">问题列表</h2>
+            </div>
+
+            <div id="issueList">
+                <div class="text-center py-12 text-gray-400 text-sm">
+                    暂无数据，开始登记第一个问题吧！
+                </div>
+            </div>
+        </div>
+
+        <!-- 底部提示 -->
+        <footer class="text-center text-gray-400 text-xs mt-6">
+            💡 赞同数 ≥ 3 的问题将重点反馈给厂家
+        </footer>
+    </div>
+
+    <!-- 图片预览弹窗 -->
+    <div id="previewModal" class="modal" onclick="closePreview()">
+        <img id="previewImg" src="" alt="">
+    </div>
+
+    <!-- Toast提示 -->
+    <div id="toast" class="fixed top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-black bg-opacity-75 text-white px-6 py-3 rounded-xl text-sm z-50 hidden">
+        操作成功
+    </div>
+
+    <script>
+        // 30家店铺列表
+        const shopList = [
+            "DRSOKK", "霍悉医生", "淞町制药", "根芽淞町", "小菱制药", "DOC",
+            "根芽川廿", "川廿制药", "蓬仁药业", "爱德夫个护", "ELSIEDOCTOR", "苗居堂",
+            "DR.CRGR保健", "DR.TARIQ", "潹美医生", "DR.EVANDER", "森田美妆", "DRRETGH",
+            "YYTISS美妆", "法啦啉咔", "民间郎中", "洁尔阴", "小菱个护", "夫密码",
+            "DR个护", "PETAGRAM", "SIWCCE", "御菲清", "爱德夫2", "其他店铺"
+        ];
+
+        // 已上传的图片
+        let uploadedImages = [];
+
+        // 模拟数据存储（实际项目对接后端API）
+        let issues = JSON.parse(localStorage.getItem('issues') || '[]');
+
+        // 初始化示例数据
+        if (issues.length === 0) {
+            issues = [
+                { 
+                    id: 1, 
+                    date: '2026-04-22', 
+                    time: '14:30', 
+                    shop: '京东自营-旗舰店', 
+                    product: 'XX牌痔疮膏', 
+                    orderNo: '24042200123', 
+                    category: '包装问题', 
+                    description: '包装漏液，收到时盒子有药膏渗出，很多客户拆箱就发现这个问题', 
+                    author: '张三', 
+                    likes: 5,
+                    images: []
+                },
+                { 
+                    id: 2, 
+                    date: '2026-04-22', 
+                    time: '15:15', 
+                    shop: '京东自营-二店', 
+                    product: 'XX牌叶黄素滴眼液', 
+                    orderNo: '24042200456', 
+                    category: '成分过敏', 
+                    description: '使用后眼睛红肿、发痒，已经有3个客户反映同样情况', 
+                    author: '李四', 
+                    likes: 3,
+                    images: []
+                },
+            ];
+            saveIssues();
+        }
+
+        // 页面加载时渲染
+        document.addEventListener('DOMContentLoaded', function() {
+            renderIssues();
+            updateStats();
+        });
+
+        // 渲染问题列表
+        function renderIssues() {
+            const list = document.getElementById('issueList');
+            if (issues.length === 0) {
+                list.innerHTML = '<div class="text-center py-12 text-gray-400 text-sm">暂无数据，开始登记第一个问题吧！</div>';
+                return;
+            }
+
+            // 按时间倒序
+            const sortedIssues = [...issues].sort((a, b) => new Date(b.date + ' ' + b.time) - new Date(a.date + ' ' + a.time));
+
+            list.innerHTML = sortedIssues.map(issue => {
+                const isHot = issue.likes >= 3;
+                return `
+                    <div class="border rounded-xl p-4 mb-4 ${isHot ? 'border-red-200 bg-red-50' : 'bg-gray-50 border-gray-100'} animate-in">
+                        <div class="flex justify-between items-start mb-3">
+                            <div class="flex gap-2 flex-wrap">
+                                <span class="text-xs px-2 py-1 rounded-lg text-white tag-${issue.category}">${issue.category}</span>
+                                ${isHot ? '<span class="text-xs px-2 py-1 rounded-lg bg-red-500 text-white">🔥 热门</span>' : ''}
+                            </div>
+                            <span class="text-xs text-gray-400">${issue.date} ${issue.time}</span>
+                        </div>
+                        <h3 class="font-medium text-gray-800 mb-1">${issue.product}</h3>
+                        <p class="text-sm text-gray-600 mb-3 leading-relaxed">${issue.description}</p>
+                        
+                        ${issue.images && issue.images.length > 0 ? `
+                            <div class="flex gap-2 mb-3">
+                                ${issue.images.map((img, idx) => `
+                                    <img src="${img}" class="w-16 h-16 rounded-lg object-cover cursor-pointer hover:opacity-80" onclick="previewImage('${img}')">
+                                `).join('')}
+                            </div>
+                        ` : ''}
+                        
+                        <div class="flex justify-between items-center pt-3 border-t border-gray-200">
+                            <div class="text-xs text-gray-400">
+                                ${issue.shop} · ${issue.author}
+                            </div>
+                            <button onclick="likeIssue(${issue.id})" class="flex items-center gap-1 text-sm ${isHot ? 'text-red-500' : 'text-gray-500'} hover:text-blue-600 active:scale-95 transition-transform">
+                                👍 <span>${issue.likes}</span>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 图片上传处理
+        function handleImageUpload(event) {
+            const files = event.target.files;
+            const remaining = 3 - uploadedImages.length;
+            
+            if (files.length > remaining) {
+                showToast(`最多只能上传3张图片`);
+                return;
+            }
+
+            for (let i = 0; i < Math.min(files.length, remaining); i++) {
+                const file = files[i];
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    uploadedImages.push(e.target.result);
+                    renderImagePreview();
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // 渲染图片预览
+        function renderImagePreview() {
+            const container = document.getElementById('imagePreview');
+            let html = uploadedImages.map((img, idx) => `
+                <div class="relative w-20 h-20">
+                    <img src="${img}" class="w-full h-full rounded-xl object-cover cursor-pointer" onclick="previewImage('${img}')">
+                    <button onclick="removeImage(${idx})" class="absolute -top-2 -right-2 w-6 h-6 bg-red-500 text-white rounded-full text-xs flex items-center justify-center">×</button>
+                </div>
+            `).join('');
+
+            // 添加上传按钮（如果没到3张）
+            if (uploadedImages.length < 3) {
+                html += `
+                    <div class="img-upload w-20 h-20 bg-gray-50 border-2 border-dashed border-gray-300 rounded-xl flex flex-col items-center justify-center">
+                        <input type="file" accept="image/*" multiple onchange="handleImageUpload(event)">
+                        <span class="text-2xl text-gray-400">+</span>
+                        <span class="text-xs text-gray-400 mt-1">上传</span>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+        }
+
+        // 删除图片
+        function removeImage(index) {
+            uploadedImages.splice(index, 1);
+            renderImagePreview();
+        }
+
+        // 预览图片
+        function previewImage(src) {
+            document.getElementById('previewImg').src = src;
+            document.getElementById('previewModal').classList.add('show');
+        }
+
+        // 关闭预览
+        function closePreview() {
+            document.getElementById('previewModal').classList.remove('show');
+        }
+
+        // 点赞
+        function likeIssue(id) {
+            const issue = issues.find(i => i.id === id);
+            if (issue) {
+                issue.likes += 1;
+                saveIssues();
+                renderIssues();
+                updateStats();
+                showToast('赞同成功！');
+            }
+        }
+
+        // 表单提交
+        document.getElementById('issueForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const shop = document.getElementById('shop').value;
+            const product = document.getElementById('product').value;
+            const orderNo = document.getElementById('orderNo').value;
+            const category = document.getElementById('category').value;
+            const description = document.getElementById('description').value;
+            const author = document.getElementById('author').value;
+
+            if (!shop || !product || !category || !description || !author) {
+                showToast('请填写带 * 的必填项');
+                return;
+            }
+
+            const now = new Date();
+            const newIssue = {
+                id: Date.now(),
+                date: now.toISOString().split('T')[0],
+                time: now.toTimeString().slice(0, 5),
+                shop,
+                product,
+                orderNo: orderNo || '-',
+                category,
+                description,
+                author,
+                images: [...uploadedImages],
+                likes: 1
+            };
+
+            issues.push(newIssue);
+            saveIssues();
+            renderIssues();
+            updateStats();
+
+            // 重置表单
+            this.reset();
+            uploadedImages = [];
+            renderImagePreview();
+
+            showToast('✅ 登记成功！');
+        });
+
+        // 保存数据
+        function saveIssues() {
+            localStorage.setItem('issues', JSON.stringify(issues));
+        }
+
+        // 更新统计
+        function updateStats() {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('totalCount').textContent = issues.length;
+            document.getElementById('hotCount').textContent = issues.filter(i => i.likes >= 3).length;
+            document.getElementById('todayCount').textContent = issues.filter(i => i.date === today).length;
+        }
+
+        // Toast提示
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.classList.remove('hidden');
+            setTimeout(() => {
+                toast.classList.add('hidden');
+            }, 2000);
+        }
+    </script>
+</body>
+</html>
